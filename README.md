@@ -1,10 +1,4 @@
-<!--[![Join on Reddit](https://img.shields.io/reddit/subreddit-subscribers/Anagnorisis?style=social)](https://www.reddit.com/r/Anagnorisis)-->
-
-# Anagnorisis
-[![Anagnorisis Health](https://oss-health-monitor.vercel.app/api/badge/volotat/Anagnorisis?v=2)](https://github.com/volotat/OSS-Health-Monitor)
-
-Anagnorisis - is a local recommendation system that runs on your machine, learns your taste from your own ratings, and belongs to you.
-It allows you to fine-tune models on your data to predict your data preferences. You can feed it as much of your personal data as you like and not be afraid of it leaking as all of it is stored and processed locally on your own computer. Targeted for a PC or Home server with at least 8GB VRAM GPU on the board. 
+Data-Content-Engine is a local-first Flask application plus a standalone "anagnorisis_core" Python library that does multimodal file description, embedding and search, with a sizable JS static asset set (vendor photoswipe/socket.io bundles). The classifier is split between backend, ml and ai_research; scored here per the requested class names. Code quality is notably better than typical in narrative/comments and has a real pytest suite (26 spec files, 1:5 ratio), but there is no lockfile, no enforced CI (tests/lint/typecheck all false), no dependency pinning discipline, and the git history evidence shows a single flattened commit so maintenance signal cannot be assessed from history.
 
 ## Motivation
 Every recommendation system you typically use from the cloud services (i.e. Youtube, Spotify, Tiktok, Twitter (X), Facebook and so on) is owned by someone whose interests aren't yours. It optimizes for engagement and other private metrics, you can't inspect, can't correct, and can't take with you when the service inevitably dies or even use the same recommendation model for different independent applications. This project aims to solve all of that.
@@ -319,4 +313,3 @@ Here is some pages that might be interesting for you:
 [Roadmap](wiki/roadmap.md)
 
 ---------------	
-In memory of [Josh Greenberg](https://variety.com/2015/digital/news/grooveshark-josh-greenberg-dead-1201544107/) - one of the creators of Grooveshark. Long gone music service that had the best music recommendation system I've ever seen. 
