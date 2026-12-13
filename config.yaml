@@ -1,0 +1,110 @@
+main:
+  host: 0.0.0.0
+  port: 5001
+  flask_secret_key: secret!123 # Does not matter when Flask is run locally
+  project_config_directory: /mnt/project_config
+# Each module declares which media types it shows; the extensions themselves and
+# the zero-shot tag vocabularies live in media_types/ (see media_types.yaml).
+music:
+  media_directory: osfs:///mnt/media/music/
+  media_types: [audio]
+  rating_update_interval_minutes: 10 # How often to proactively rate unrated files in the background (set to null to disable)
+  rating_update_batch_size: 1000 # Max number of files rated per background run (set to null for no limit)
+  embedding_update_batch_size: 500 # Audio embeddings generation is roughly 2x slower then images or text
+  embedding_update_interval_minutes: 10
+images:
+  media_directory: osfs:///mnt/media/images/
+  media_types: [images]
+  rating_update_interval_minutes: 10 # How often to proactively rate unrated files in the background (set to null to disable)
+  rating_update_batch_size: 1000 # Max number of files rated per background run (set to null for no limit)
+  embedding_update_batch_size: 1000
+  embedding_update_interval_minutes: 10
+videos:
+  media_directory: osfs:///mnt/media/videos/
+  media_types: [videos]
+  rating_update_interval_minutes: 10 # How often to proactively rate unrated files in the background (set to null to disable)
+  rating_update_batch_size: 1000 # Max number of files rated per background run (set to null for no limit)
+  embedding_update_batch_size: 150  # Videos are the slowest to embed — keep the batch small
+  embedding_update_interval_minutes: 10
+text:
+  media_directory: osfs:///mnt/media/text/
+  media_types: [text]
+  rating_update_interval_minutes: 10 # How often to proactively rate unrated files in the background (set to null to disable)
+  rating_update_batch_size: 1000 # Max number of files rated per background run (set to null for no limit)
+  embedding_update_batch_size: 1000
+  embedding_update_interval_minutes: 10
+embedder: # The single model that embeds everything — text, images, audio and video.
+  # One multimodal model means one vector space: a text query can rank a photo,
+  # a song and a .meta description against each other in the same list.
+  model_name: "jinaai/jina-embeddings-v5-omni-small"
+  task: retrieval # retrieval | classification | clustering | text-matching
+  embedding_dimension: 1024 # Matryoshka truncation: 32/64/128/256/512/768/1024
+  chunk_size: null # Max tokens per chunk; null = the model's full context window,
+                   # so a whole document becomes ONE contextual vector and only
+                   # text that exceeds the window is split at all.
+  chunk_overlap: 512 # Token overlap between chunks, when splitting is needed
+  batch_size: 8 # Files embedded per forward pass
+  # Searching never touches the GPU: queries are embedded on the CPU, in-process.
+  # "omni" loads every tower so you can search WITH a file — drop in an image,
+  # clip or track and find things like it. "text" loads only the text tower
+  # (a third of the weights) if RAM is tight; text queries still work, searching
+  # by a media file does not.
+  query_modality: omni
+  # Video is sampled to frames before encoding — handing the model a path makes
+  # it decode the entire file into memory first, which OOMs on small clips.
+  video_frames: 16 # Evenly spaced frames per video (the model accepts up to 32)
+  video_frame_max_size: 512 # Longest side of each sampled frame, in pixels
+  idle_timeout_seconds: 120 # Unload the model after this long without use, to free VRAM
+omni: # The descriptor: writes the natural-language description of a file.
+  # That description is what metadata search indexes, what the evaluator rates
+  # from, and the only thing remote servers publish about a file — so it is the
+  # one representation shared between machines running different models.
+  model_name: "google/gemma-4-E2B-it"
+  load_in_4bit: auto # auto | true | false. 4-bit NF4 needs ~6.9 GB of VRAM;
+                     # unquantized bfloat16 needs ~11 GB and describes better.
+                     # "auto" goes unquantized when the card has room for it
+                     # (16 GB and up), otherwise 4-bit once a quick test shows
+                     # bitsandbytes works on this GPU. If it does not, the
+                     # unquantized model is split between the card and system RAM.
+  cpu_offload_embeddings: false # Escape hatch for cards under ~8 GB: moves the
+                     # big embedding table into system RAM, cutting VRAM to
+                     # ~2.2 GB. Measured ~20x slower (6s -> 125s per
+                     # description), because the table is read once per token.
+  max_new_tokens: 256
+  do_sample: false
+  temperature: 0.2
+  # Stills shown to the descriptor per sampled window. Measured on an 8 GB card,
+  # alongside a full audio window: 4 peaks at 7.47 GB, 6 at 7.76 GB with about
+  # 20 MB spare and no better description, 8 runs out of memory. Four leaves
+  # enough headroom that a background pass survives something else touching the
+  # card. Raise it on a larger card.
+  video_frames_per_window: 4
+  video_sample_max_size: 512 # Max dimension (width or height) for video frame sampling to the omni descriptor
+  image_max_size: 512 # Max dimension (width or height) for input images to the omni descriptor
+  min_free_vram_to_run: auto # Refuse to load with less than this much free VRAM,
+                     # in MB (null: never check). "auto" follows load_in_4bit:
+                     # 7168 for 4-bit (measured peak 6842 MB; 3072 with
+                     # cpu_offload_embeddings), the weights plus 1.5 GB
+                     # unquantized. On an 8 GB card that effectively means "only
+                     # when nothing else is resident" — correct, since the
+                     # descriptor and the embedder cannot share the card. A
+                     # background pass that is refused simply retries on its next
+                     # tick, which is far cheaper than an out-of-memory abort
+                     # halfway through a batch.
+  image_prompt: "Describe this image in detail. Include objects, scene, colors, actions, and any text visible."
+  audio_prompt: "Describe the audio in detail. Include instruments, genre, mood, tempo, and any notable features."
+  video_prompt: "Describe the video in detail. Include the scene, actions, objects, and any notable events."
+  text_prompt: "Provide a detailed summary of the following text:"
+evaluator:
+  # Controls how text files are embedded when scoring / training the universal evaluator.
+  # "full_text": embed full chunked content via TextSearch.process_files() (cached, fast)
+  # "metadata":  embed via MetadataSearch.generate_full_description() like all other modules
+  text_embedding_method: "full_text"
+metadata_search:
+  # Auto-desc scheduler — runs OmniDescriptor on local files only.
+  # Set to null/0 to disable.
+  auto_description_interval_minutes: 20
+  auto_description_batch_size: 100
+  # Metadata-embedding scheduler — runs TextEmbedder on local + remote files.
+  embedding_interval_minutes: 20
+  embedding_batch_size: 1000

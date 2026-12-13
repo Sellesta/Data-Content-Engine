@@ -1,0 +1,31 @@
+# config.defaults.yaml — Module configuration defaults (OPTIONAL)
+#
+# This file is auto-merged into the root config at startup via OmegaConf.merge.
+# The top-level key MUST match the module folder name (e.g. "example" → modules/example/).
+# User values in config.yaml always override these defaults.
+#
+# Only include keys your module actually uses. Delete unused lines.
+
+example:
+  # Path to the media directory this module manages.
+  # null means the module is disabled at startup.
+  media_directory: null
+
+  # Which media types this module shows, by name from media_types/media_types.yaml.
+  # The extensions themselves come from there, so they are declared once for the
+  # whole app: `media_formats` is derived from this list at startup. Only set
+  # `media_formats` directly if your module handles a format no media type covers.
+  media_types:
+    - images
+
+  # HuggingFace model ID used by the search engine (engine.py).
+  # Set to null if your module does not use an embedding model.
+  embedding_model: null
+
+  # Background task intervals (minutes). null or 0 = disabled.
+  # Descriptions and metadata embeddings are handled app-wide — see the
+  # `metadata_search:` section of config.yaml — so only rating is per-module.
+  # rating_update_interval_minutes: 30
+
+  # Batch sizes for background tasks.
+  # rating_update_batch_size: 50
